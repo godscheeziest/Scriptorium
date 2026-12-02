@@ -19,14 +19,19 @@ const routes = {
   "/api/bible": (await import("./api/bible.js")).default,
   "/api/questions": (await import("./api/questions.js")).default,
   "/api/sync-account": (await import("./api/sync-account.js")).default,
+  "/api/ads-txt": (await import("./api/ads-txt.js")).default,
+  "/ads.txt": (await import("./api/ads-txt.js")).default,
 };
-const types = { ".html": "text/html; charset=utf-8", ".json": "application/json", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+// Same clean addresses as vercel.json's cleanUrls: /app → app.html, /privacy → privacy.html …
+const pages = new Set(["index", "app", "privacy", "terms"]);
+const types = { ".html": "text/html; charset=utf-8", ".json": "application/json", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".css": "text/css; charset=utf-8" };
 
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, "http://x").pathname;
   if (routes[path]) return routes[path](req, res);
-  const file = normalize(join(root, path === "/" ? "index.html" : path));
-  const allowed = file === join(root, "index.html") || file === join(root, "manifest.webmanifest") || file.startsWith(join(root, "data") + "/") || file.startsWith(join(root, "icons") + "/") || file.startsWith(join(root, "vendor") + "/");
+  const page = path === "/" ? "index" : path.replace(/^\/|\.html$/g, "");
+  const file = pages.has(page) ? join(root, page + ".html") : normalize(join(root, path));
+  const allowed = pages.has(page) || file === join(root, "manifest.webmanifest") || file === join(root, "site.css") || file.startsWith(join(root, "data") + "/") || file.startsWith(join(root, "icons") + "/") || file.startsWith(join(root, "vendor") + "/");
   if (!allowed) { res.statusCode = 404; return res.end("Not found"); }
   try {
     await stat(file);

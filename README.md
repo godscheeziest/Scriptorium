@@ -19,6 +19,9 @@ A Bible study and sermon-notes app: read and compare translations, look up cross
 | Strong's lexicon | `data/lexicon.json` | Strong's dictionaries (public domain); digital edition © Open Scriptures, CC BY-SA, so this file is shared under CC BY-SA too |
 | ESV and NLT | `api/bible.js`, `lib/licensed.js` | Fetched live from Crossway and Tyndale. Each person can add their own free key in **Settings** (kept on their device, sent per request, never stored on the server); the site's own `ESV_API_KEY` / `NLT_API_KEY` in Vercel are an optional default for everyone. People using their own key don't need `APP_PASSCODE`. |
 | Discussion questions | `api/questions.js` | Calls Claude with your Anthropic key and streams questions back |
+| Website | `index.html`, `privacy.html`, `terms.html`, `site.css` | The public home page at `/`, with privacy and terms pages. The app itself is `app.html`, served at `/app`. Old links (`/#read`, `/#share=…`) and Home Screen installs go straight into the app. |
+| Free accounts and limits | `lib/access.js`, `supabase/usage.sql` | NLT, ESV and Claude questions through the site's keys need a free account (or the staff passcode). Each account gets a daily limit. |
+| Ads and support link | `lib/ads.js`, `api/ads-txt.js` | Off until you set the AdSense and support variables below. |
 
 Notes are saved in the browser you write them in. Use **Back up notes** regularly, and **Restore from backup** to move them to another device.
 
@@ -38,9 +41,29 @@ People can create a sync account with a username and password (no email) to keep
 
 Sync accounts are created by the site's server (`api/sync-account.js`) through Supabase's admin API, so no email is ever sent, whatever Supabase's email settings are. This needs `SUPABASE_SECRET_KEY` (Supabase → Project Settings → API Keys → Secret keys) in Vercel's Environment Variables. Forgotten passwords: the owner can set a new one for a user in **Authentication → Users**.
 
+## Free accounts and daily limits
+
+Anyone can use the six built-in Bibles, study tools and notes with no account. The parts that cost money to run (NLT or ESV through the site's keys, and Claude's discussion questions) need one of:
+
+- **A free account** (the same username-and-password sync account). Each account gets a daily limit, reset at midnight Arizona time. Change the limits with these Vercel variables: `LIMIT_QUESTIONS` (default 10 question sets), `LIMIT_DEEPER` (30 "Go deeper" follow-ups), `LIMIT_NLT` (150 NLT chapters or verses), `LIMIT_ESV` (150).
+- **The staff passcode** (`APP_PASSCODE`): no limits, not counted. Good for your church staff.
+- **Their own NLT or ESV key** in Settings: no account or passcode needed for that version.
+
+Daily counts are kept in the `usage` table in Supabase (`supabase/usage.sql`, already applied). Only the server can read or write it. Accounts need `SUPABASE_SECRET_KEY` in Vercel.
+
+## Ads and support (optional)
+
+Nothing shows until you add these in Vercel and redeploy:
+
+- `ADSENSE_CLIENT`: your AdSense publisher ID (`ca-pub-…`). This also turns on `/ads.txt`, which AdSense checks.
+- `ADSENSE_SLOT_HOME`: an ad unit for the home page, below the features.
+- `ADSENSE_SLOT_APP`: an ad unit at the bottom of the app's study panel. It never appears inside the Bible text or notes.
+- `SUPPORT_URL`: a donation page. Adds a "Support Scriptorium" button to the home page and Settings.
+- `CONTACT_EMAIL`: shown on the privacy and terms pages.
+
 ## Install it like an app
 
-Once deployed, open your site and:
+Once deployed, open your site's `/app` page and:
 - **iPhone/iPad (Safari):** tap Share, then **Add to Home Screen**.
 - **Android (Chrome):** tap the ⋮ menu, then **Install app** or **Add to Home screen**.
 - **Computer (Chrome or Edge):** click the install icon in the address bar.
@@ -65,7 +88,8 @@ All three are free to start. Only use them for non-commercial purposes.
    - `ESV_API_KEY`
    - `NLT_API_KEY`
    - `ANTHROPIC_API_KEY`
-   - `APP_PASSCODE` (optional, but recommended once you share the link. Anyone using ESV, NLT or Claude through your site must enter it, so strangers can't use up your quotas)
+   - `SUPABASE_SECRET_KEY` (for free accounts, sync and daily limits)
+   - `APP_PASSCODE` (optional: a staff passcode that skips accounts and limits)
 4. Deploy. If you change a variable later, redeploy so it takes effect.
 
 Any version whose key is missing simply doesn't appear in the menus. Without a Claude key, questions come from built-in templates.

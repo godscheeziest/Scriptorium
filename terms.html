@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Terms · Scriptorium</title>
+<meta name="description" content="The simple terms for using Scriptorium.">
+<link rel="icon" href="/icons/icon-192.png">
+<meta name="theme-color" content="#2A5B4D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Scriptorium</a>
+    <nav aria-label="Site"><a href="/privacy" class="hide-sm">Privacy</a><a class="btn primary" href="/app">Open the app</a></nav>
+  </header>
+  <main class="doc">
+    <div class="eyebrow">Terms of use</div>
+    <h1>The simple terms.</h1>
+    <p class="updated">Last updated December 2, 2026</p>
+    <p>By using Scriptorium you agree to these terms. They're short on purpose.</p>
+
+    <h2>Free to use</h2>
+    <p>Scriptorium is free for personal study, teaching and ministry. Some features need a free account and have daily limits so the service stays free for everyone. We may change features or limits as the app grows.</p>
+
+    <h2>Your account and notes</h2>
+    <ul>
+      <li>Keep your password safe. There's no email reset, so write your username and password down.</li>
+      <li>Your notes belong to you. You're responsible for what you write and for keeping backups; use <b>Back up notes</b> regularly.</li>
+      <li>We do our best to keep the service running and your synced notes safe, but we can't promise it will never be down or lose data.</li>
+    </ul>
+
+    <h2>Fair use</h2>
+    <ul>
+      <li>Don't try to get around the daily limits, overload the service, or use scripts to copy large amounts of Bible text.</li>
+      <li>Don't use Scriptorium for anything illegal or to harm others.</li>
+      <li>We may suspend accounts that break these rules.</li>
+    </ul>
+
+    <h2>Bible texts and study tools</h2>
+    <p>The Bible translations, commentaries and reference works in Scriptorium belong to their publishers and authors, and each is used under its own license. The New Living Translation is copyright Tyndale House Foundation and is used under Tyndale's terms for its free API. See <b>About &amp; sources</b> in the app for every source and license. Don't copy these texts out of Scriptorium beyond what normal quotation allows.</p>
+
+    <h2>Discussion questions</h2>
+    <p>Discussion questions written by Claude are a starting point for your own study and teaching. Check them against Scripture and use your own judgment.</p>
+
+    <h2>No warranty</h2>
+    <p>Scriptorium is provided “as is”, without any warranty. To the extent the law allows, we aren't liable for any loss that comes from using it.</p>
+
+    <h2>Changes</h2>
+    <p>If these terms change, we'll update this page and the date at the top. Using Scriptorium after that means you accept the new terms.</p>
+
+    <h2>Contact</h2>
+    <p class="contact-line">Questions? Contact the site owner.</p>
+  </main>
+  <footer>
+    <a href="/">Home</a><a href="/app">Open the app</a><a href="/privacy">Privacy</a>
+  </footer>
+</div>
+<script>
+fetch("/api/bible?status=1").then(function(r){return r.ok?r.json():null;}).then(function(j){
+  if(j&&j.contact)document.querySelectorAll(".contact-line").forEach(function(el){el.innerHTML='Questions? Email <a href="mailto:'+j.contact+'">'+j.contact+'</a>.';});
+}).catch(function(){});
+</script>
+</body>
+</html>

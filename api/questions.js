@@ -1,7 +1,8 @@
 // POST /api/questions  — streams plain text back as Claude writes it.
 // body: { mode: "build" | "deeper", title, speaker, passage, body, cited: [..], xrefs: [..], question }
 import Anthropic from "@anthropic-ai/sdk";
-import { sendJson, checkPasscode, readJson } from "../lib/http.js";
+import { sendJson, readJson } from "../lib/http.js";
+import { requireAccess } from "../lib/access.js";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const EFFORT = process.env.CLAUDE_EFFORT || "low"; // low keeps the first question appearing quickly
@@ -40,11 +41,12 @@ ${list(p.xrefs, 10, 400).join("\n") || "(none)"}`;
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return sendJson(res, 405, { error: "Use POST." });
-  if (!checkPasscode(req, res)) return;
   if (!process.env.ANTHROPIC_API_KEY) return sendJson(res, 503, { error: "claude_not_configured" });
 
   let payload;
   try { payload = await readJson(req); } catch { return sendJson(res, 400, { error: "Send the note as JSON." }); }
+  // Full question sets and "Go deeper" follow-ups have separate daily limits.
+  if (!(await requireAccess(req, res, payload.mode === "deeper" ? "deeper" : "questions"))) return;
 
   const client = new Anthropic();
   const controller = new AbortController();

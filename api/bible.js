@@ -1,8 +1,12 @@
 // GET /api/bible?v=ESV|NLT&b=42&c=3[&v1=16&v2=18]  -> { verses: {16: "..."}, copyright }
 // GET /api/bible?v=ESV&search=abide[&page=2]        -> { total, page, pages, results: [{ref, text}] }
-// GET /api/bible?status=1                          -> { ESV: true|false, NLT: true|false, passcode: true|false }
+// GET /api/bible?status=1                          -> { ESV, NLT, claude, passcode, accounts, limits, ads, contact }
 import { esvPassage, esvSearch, nltPassage, COPYRIGHT, UpstreamError } from "../lib/licensed.js";
-import { sendJson, checkPasscode } from "../lib/http.js";
+import { sendJson } from "../lib/http.js";
+import { adsConfig } from "../lib/ads.js";
+import { requireAccess, accountsOn, limits } from "../lib/access.js";
+
+const contactEmail = () => (/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(String(process.env.CONTACT_EMAIL || "").trim()) ? process.env.CONTACT_EMAIL.trim() : "");
 
 // A person's own key arrives in a request header (from Settings in the app). It is used for this one
 // request and never stored or logged. Keys are short plain tokens, so anything else is ignored.
@@ -15,13 +19,14 @@ export default async function handler(req, res) {
   const q = new URL(req.url, "http://x").searchParams;
 
   if (q.get("status")) {
-    return sendJson(res, 200, { ESV: !!process.env.ESV_API_KEY, NLT: !!process.env.NLT_API_KEY, claude: !!process.env.ANTHROPIC_API_KEY, passcode: !!process.env.APP_PASSCODE });
+    return sendJson(res, 200, { ESV: !!process.env.ESV_API_KEY, NLT: !!process.env.NLT_API_KEY, claude: !!process.env.ANTHROPIC_API_KEY, passcode: !!process.env.APP_PASSCODE, accounts: accountsOn(), limits: limits(), ads: adsConfig(), contact: contactEmail() });
   }
   const v = (q.get("v") || "").toUpperCase();
   if (v !== "ESV" && v !== "NLT") return sendJson(res, 400, { error: "Unknown version. Use ESV or NLT." });
   const own = userKey(req, v);
-  // The passcode protects the site's own keys; someone using their own key doesn't need it.
-  if (!own && !checkPasscode(req, res)) return;
+  // The site's own keys need the staff passcode or a free account (with a daily limit).
+  // Someone using their own key doesn't need either.
+  if (!own && !(await requireAccess(req, res, v.toLowerCase()))) return;
 
   try {
     if (q.get("search")) {
