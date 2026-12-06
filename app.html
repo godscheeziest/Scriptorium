@@ -144,6 +144,9 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
 .notes-wrap.focus{grid-template-columns:minmax(0,1fr);max-width:960px}
 .notes-wrap.focus aside{display:none}
 .notes-wrap.focus .body-in{font-size:18px}
+.note-top{display:none;gap:8px;align-items:center;flex-wrap:wrap}
+.notes-wrap.focus .note-top{display:flex}
+.note-top select{flex:1 1 180px;min-width:0;font-weight:600}
 .notes-wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .note-list{display:flex;flex-direction:column;gap:6px}
 .note-search{width:100%;margin-bottom:8px}
@@ -1217,7 +1220,9 @@ function renderEditor(){
   if(!n){ed.innerHTML=`<div class="label">Sermon notes</div><h1 class="ref">Start your first sermon note</h1>
     <p class="sub" style="max-width:60ch">Write as you listen. Any reference you type (John 15:5, Ps 23, 1 Cor 13:4-7) is picked up automatically, linked to the reader, and used to connect this sermon with your other notes. When you're done, build discussion questions from it.</p>
     <div class="bar"><button class="btn primary" id="first-note">New note</button><button class="btn" id="example-note">Load an example sermon</button></div>`;return;}
+  const isFocus=document.querySelector(".notes-wrap")?.classList.contains("focus");
   ed.innerHTML=`
+    <div class="note-top"><select id="note-pick" aria-label="Open another note">${S.notes.map(x=>`<option value="${x.id}"${x.id===n.id?" selected":""}>${esc(x.title||"Untitled")}${x.date?" · "+esc(x.date):""}</option>`).join("")}</select><button class="btn primary sm" type="button" id="focus-new">+ New note</button><button class="btn ghost sm" type="button" id="focus-exit">Exit focus mode</button></div>
     <input class="title-in" id="n-title" placeholder="Sermon title" value="${esc(n.title)}">
     <div class="meta">
       <label><span class="label">Speaker</span><input type="text" id="n-speaker" value="${esc(n.speaker)}" placeholder="Pastor, teacher…"></label>
@@ -1225,7 +1230,7 @@ function renderEditor(){
       <label><span class="label">Main passage</span><input type="text" id="n-passage" value="${esc(n.passage)}" placeholder="e.g. John 15:1-11"></label>
     </div>
     <div>${fmtBar()}<div class="body-in" id="n-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Sermon notes" data-placeholder="Main points, quotes, illustrations, verses as they're read…">${noteHtml(n)}</div></div>
-    <div class="bar" style="justify-content:space-between;margin:0"><span class="save-state" id="save-state">${n.example?"Example note · edit or delete it anytime":"Saved"}</span><span><button class="btn sm" id="export-btn" aria-expanded="false">Share / Export</button><button class="btn ghost sm" id="focus-note">${document.querySelector(".notes-wrap")?.classList.contains("focus")?"Show notes list":"Focus: wider writing space"}</button><button class="btn ghost sm" id="del-note">Delete note</button></span></div>
+    <div class="bar" style="justify-content:space-between;margin:0"><span class="save-state" id="save-state">${n.example?"Example note · edit or delete it anytime":"Saved"}</span><span><button class="btn sm" id="export-btn" aria-expanded="false">Share / Export</button><button class="btn ghost sm" id="focus-note">${isFocus?"Exit focus mode":"Focus mode"}</button><button class="btn ghost sm" id="del-note">Delete note</button></span></div>
     <div class="export" id="export-panel" hidden>
       <div class="sec-head"><div class="label">Save a copy to send to others</div><label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="exp-q" checked> Include discussion questions</label></div>
       <div class="opts">
@@ -1241,6 +1246,7 @@ function renderEditor(){
 let saveT=null,pending=null;
 function flushSave(){if(pending){clearTimeout(saveT);const n=pending;pending=null;store.save(JSON.parse(JSON.stringify(n))).catch(()=>{});}}
 window.addEventListener("pagehide",flushSave);document.addEventListener("visibilitychange",()=>{if(document.hidden)flushSave();});
+$("#editor").addEventListener("change",e=>{if(e.target.id!=="note-pick")return;flushSave();S.activeNote=e.target.value;renderNotes();});
 $("#editor").addEventListener("input",e=>{
   if(e.target.classList&&e.target.classList.contains("q-ans")){const n=activeNote();if(!n)return;const box=e.target;const q=(n.questions||[]).find(x=>x.id===box.closest(".q").dataset.qid);if(!q)return;
     q.answer=box.value; box.style.height="auto"; box.style.height=box.scrollHeight+2+"px"; box.closest(".q").classList.toggle("answered",!!box.value.trim());
@@ -1249,17 +1255,19 @@ $("#editor").addEventListener("input",e=>{
   const m={"n-title":"title","n-speaker":"speaker","n-date":"date","n-passage":"passage","n-body":"body"}[tgt.id]; if(!m)return;
   if(m==="body"){n.html=cleanHtml(tgt.innerHTML);n.body=htmlToText(n.html);} else n[m]=tgt.value; const before=JSON.stringify(n.refs||[]); n.refs=collectRefs(n); $("#save-state").textContent="Editing…";
   pending=n; clearTimeout(saveT); saveT=setTimeout(()=>{pending=null;store.save(JSON.parse(JSON.stringify(n))).then(()=>setSaveState("Saved"),()=>{});},500);
-  if(m==="title"){const it=document.querySelector(`.note-item[data-id="${n.id}"] .tt`);if(it)it.textContent=n.title||"Untitled";}
+  if(m==="title"||m==="date"){const it=document.querySelector(`.note-item[data-id="${n.id}"] .tt`);if(it)it.textContent=n.title||"Untitled";
+    const op=document.querySelector(`#note-pick option[value="${n.id}"]`);if(op)op.textContent=(n.title||"Untitled")+(n.date?" · "+n.date:"");}
   if(before!==JSON.stringify(n.refs))renderSide();
 });
 $("#editor").addEventListener("click",async e=>{
   const t=e.target;
-  if(t.id==="first-note"){$("#new-note").click();return;}
+  if(t.id==="first-note"||t.id==="focus-new"){$("#new-note").click();return;}
+  if(t.id==="focus-exit"){$("#focus-note")?.click();return;}
   if(t.id==="example-note"){const n=exampleNote();S.activeNote=n.id;await store.save(n);renderNotes();return;}
   const fb=t.closest(".fmt button"); if(fb){runFmt(fb.dataset.cmd);return;}
   if(t.id==="export-btn"){const pnl=$("#export-panel");pnl.hidden=!pnl.hidden;t.setAttribute("aria-expanded",!pnl.hidden);return;}
   const ex=t.closest("[data-exp]"); if(ex){exportNote(ex.dataset.exp,ex);return;}
-  if(t.id==="focus-note"){const w=$(".notes-wrap");w.classList.toggle("focus");t.textContent=w.classList.contains("focus")?"Show notes list":"Focus: wider writing space";try{localStorage.setItem("scr-focus",w.classList.contains("focus")?"1":"");}catch(x){}growBody();return;}
+  if(t.id==="focus-note"){const w=$(".notes-wrap");w.classList.toggle("focus");t.textContent=w.classList.contains("focus")?"Exit focus mode":"Focus mode";if(w.classList.contains("focus"))toast("Focus mode: switch notes or start a new one from the bar at the top");try{localStorage.setItem("scr-focus",w.classList.contains("focus")?"1":"");}catch(x){}growBody();return;}
   if(t.id==="del-note"){if(t.dataset.confirm){const id=S.activeNote;S.activeNote=null;await store.remove(id);renderNotes();toast("Note deleted");}else{t.dataset.confirm="1";t.textContent="Tap again to delete";setTimeout(()=>{if(t.isConnected){delete t.dataset.confirm;t.textContent="Delete note";}},3000);}return;}
   const chip=t.closest(".chip[data-ref]"); if(chip){openRef(JSON.parse(chip.dataset.ref));return;}
   const nl=t.closest(".note-link"); if(nl){flushSave();S.activeNote=nl.dataset.note;renderNotes();return;}
