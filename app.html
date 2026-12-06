@@ -36,7 +36,7 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-a
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.app{display:grid;grid-template-columns:200px minmax(0,1fr) 360px;height:100%;}
+.app{display:grid;grid-template-columns:var(--rail-w,200px) minmax(0,1fr) var(--study-w,360px);height:100%;}
 /* rail */
 .rail{border-right:1px solid var(--rule);padding:20px 14px;display:flex;flex-direction:column;gap:22px;padding-left:max(14px,env(safe-area-inset-left,0px))}
 .brand{font-family:var(--scripture);font-size:21px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
@@ -231,7 +231,32 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
 .notice{font-size:13px;color:var(--muted);border:1px dashed var(--rule);border-radius:var(--r);padding:10px 12px}
 .examples{font-size:12px;color:var(--muted)}
 /* responsive */
-@media (max-width:1100px){.app{grid-template-columns:180px minmax(0,1fr) 320px}}
+@media (max-width:1100px){.app{grid-template-columns:var(--rail-w,180px) minmax(0,1fr) var(--study-w,320px)}}
+/* ---------- Layout options (tablets and computers) ---------- */
+.view{max-width:var(--read-w,760px)}
+.app{position:relative}
+.drag{position:absolute;top:0;bottom:0;width:10px;cursor:col-resize;z-index:25;touch-action:none}
+.drag::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;background:transparent;transition:background .15s}
+.drag:hover::after,.drag.on::after{background:var(--accent)}
+#drag-rail{left:calc(var(--rail-w,200px) - 5px)}
+#drag-study{right:calc(var(--study-w,360px) - 5px)}
+@media (max-width:1100px){#drag-rail{left:calc(var(--rail-w,180px) - 5px)}#drag-study{right:calc(var(--study-w,320px) - 5px)}}
+.app.no-study #drag-study{display:none}
+.study-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 10px}
+.rail-toggle{margin-top:6px;align-self:flex-start;color:var(--muted)}
+.study-open-btn{position:fixed;right:max(14px,env(safe-area-inset-right,0px));top:14px;z-index:20;box-shadow:0 4px 14px #0002}
+.app.no-study{grid-template-columns:var(--rail-w,200px) minmax(0,1fr) 0}
+.app.no-study .study{display:none}
+body.rail-icons{--rail-w:64px}
+body.rail-icons .rail{padding-left:10px;padding-right:10px;align-items:center}
+body.rail-icons .brand{font-size:0}
+body.rail-icons .brand::first-letter{font-size:24px}
+body.rail-icons .brand small,body.rail-icons .tab span,body.rail-icons .who-btn .nm,body.rail-icons .rail-foot,body.rail-icons .fs-btn{display:none!important}
+body.rail-icons .tab{justify-content:center;padding:10px}
+body.rail-icons .who-btn{padding:3px}
+body.rail-icons .rail-toggle{align-self:center}
+@media (min-width:861px){.study .sheet-close{display:inline-flex}}
+@media (max-width:860px){.drag,.rail-toggle,.study-open-btn{display:none!important}.app.no-study{grid-template-columns:1fr}.view{max-width:760px}}
 @media (max-width:860px){
   .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .rail{flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--rule);padding:10px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));gap:12px}
@@ -386,6 +411,7 @@ details.deep .deep-body{padding:0 2px 14px;display:flex;flex-direction:column;ga
     </div>
     <button class="btn ghost sm fs-btn" id="fs-btn" type="button" hidden title="Hide the browser's toolbars (Esc to exit)">⛶ Full screen</button>
     <button class="who-btn" id="who-btn" type="button" title="Settings" aria-label="Settings"><span class="av" id="who-av">?</span><span class="nm" id="who-nm">Choose profile</span></button>
+    <button class="btn ghost sm rail-toggle" id="rail-toggle" type="button" title="Shrink the side menu to icons">«</button>
     <div class="rail-foot">
       <div><span class="status-dot" id="store-dot"></span><span id="store-label">Connecting…</span></div>
       <div class="rail-extra"><span id="ai-label"></span><button id="help-btn" type="button"></button><button id="export-notes" type="button"></button><input type="file" id="import-file" accept="application/json,.json" hidden><span id="lic-label"></span><button id="about-btn" type="button"></button></div>
@@ -465,11 +491,15 @@ details.deep .deep-body{padding:0 2px 14px;display:flex;flex-direction:column;ga
     </section>
   </main>
 
+  <div class="drag" id="drag-rail" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  <div class="drag" id="drag-study" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
   <aside class="study closed" id="study" aria-label="Study panel">
+    <div class="study-top"><span class="label">Study panel</span><button class="btn ghost sm sheet-close" type="button" id="close-sheet" title="Hide the study panel. Tap any verse to bring it back.">Hide ✕</button></div>
     <div id="study-body"></div>
     <div class="ad-wrap" id="ad-app" hidden></div>
   </aside>
 </div>
+<button class="btn study-open-btn" id="study-open" type="button" hidden>Study panel</button>
 <div class="pickbar" id="pickbar" hidden><span class="n" id="pick-n"></span><button class="btn primary sm" id="pick-add">Add to note</button><button class="btn ghost sm" id="pick-copy">Copy</button><button class="btn ghost sm" id="pick-done">Done</button></div>
 <div class="tour" id="tour" hidden role="dialog" aria-label="How Scriptorium works"></div>
 <div class="who" id="shared" hidden role="dialog" aria-modal="true" aria-label="Shared questions"><div class="who-in" id="shared-in"></div></div>
@@ -587,7 +617,7 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTi
 /* ---------- Views / routing ---------- */
 function show(view){S.view=view;if(view!=="read")$("#plan-card").hidden=true;if(view!=="read"&&S.multi)setMulti(false);["read","search","dict","notes"].forEach(v=>{$("#view-"+v).hidden=v!==view;$("#tab-"+v).setAttribute("aria-current",v===view?"page":"false");});
   if(location.hash!=="#"+view)history.replaceState(null,"","#"+view);
-  if(view!=="read"&&window.innerWidth<=860)$("#study").classList.add("closed");
+  if(view!=="read"&&window.innerWidth<=860)setStudyOpen(false);
   if(view==="notes")renderNotes(); if(view==="read")renderChapter();}
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.view)));
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["read","search","dict","notes"].includes(h))show(h);});
@@ -665,8 +695,8 @@ function openRef(r){S.b=r.b;S.c=r.c;show("read");renderChapter().then(()=>{if(r.
 function selectVerse(b,c,v,v2){S.sel={b,c,v,v2:v2||v};S.lexWord=null;S.lexNum=null;S.lexPhrase=null;S.origIdx=null;
   document.querySelectorAll(".v.sel").forEach(x=>x.classList.remove("sel"));
   if(b===S.b&&c===S.c)document.querySelectorAll("#chapter .v").forEach(x=>{const n=+x.dataset.v;x.classList.toggle("sel",n>=v&&n<=(v2||v));});
-  renderStudy();$("#study").classList.remove("closed");}
-function clearSelection(){S.sel=null;S.lexWord=null;document.querySelectorAll(".v.sel").forEach(x=>x.classList.remove("sel"));renderStudy();if(window.innerWidth<=860)$("#study").classList.add("closed");}
+  renderStudy();setStudyOpen(true);}
+function clearSelection(){S.sel=null;S.lexWord=null;document.querySelectorAll(".v.sel").forEach(x=>x.classList.remove("sel"));renderStudy();if(window.innerWidth<=860||layout().study==="auto")setStudyOpen(false);}
 async function studyStep(d){ // move to the previous/next verse, crossing chapters and books
   if(!S.sel)return; const bible=await load("BSB"); let {b,c}=S.sel; let v=d<0?S.sel.v-1:(S.sel.v2||S.sel.v)+1;
   if(v<1){if(c>1)c--;else if(b>0){b--;c=bible[b].length;}else return; v=bible[b][c-1].length;}
@@ -742,7 +772,7 @@ $("#study").addEventListener("submit",e=>{if(e.target.id!=="st-form")return;e.pr
     const v1=Math.min(r.v1||1,len),v2=Math.min(r.v1?(r.v2||r.v1):len,len);selectVerse(r.b,r.c,v1,Math.max(v1,v2));});});
 $("#study").addEventListener("click",async e=>{
   const t=e.target;
-  if(t.closest("#close-sheet")){$("#study").classList.add("closed");return;}
+  if(t.closest("#close-sheet")){setStudyOpen(false);return;}
   if(t.closest("#st-allvers")){S.allVers=true;renderStudy();return;}
   if(t.closest("#st-clear")){clearSelection();return;}
   if(t.closest("#st-prev")){studyStep(-1);return;}
@@ -1049,6 +1079,15 @@ function showWho(view,arg){
       <b style="margin-top:6px">Study tools</b>
       <div class="seg" role="group" aria-label="Study tools">${[["simple","Simple"],["full","Full"]].map(([k,l])=>`<button type="button" data-level-pick="${k}" aria-pressed="${studyLevel()===k}">${l}</button>`).join("")}</div>
       <span class="fine">Simple shows each verse with a short commentary, with deeper tools one tap away under “Go deeper”. Full opens every study tool.</span></div>
+    <div class="box"><b>Layout</b> <span class="fine">On tablets and computers</span>
+      <span class="fine" style="margin-top:4px">Side menu</span>
+      <div class="seg" role="group" aria-label="Side menu">${[["full","Full"],["icons","Icons only"]].map(([k,l])=>`<button type="button" data-lay="rail" data-val="${k}" aria-pressed="${layout().rail===k}">${l}</button>`).join("")}</div>
+      <span class="fine" style="margin-top:4px">Study panel</span>
+      <div class="seg" role="group" aria-label="Study panel">${[["open","Always open"],["auto","Open when I tap a verse"]].map(([k,l])=>`<button type="button" data-lay="study" data-val="${k}" aria-pressed="${layout().study===k}">${l}</button>`).join("")}</div>
+      <span class="fine" style="margin-top:4px">Reading width</span>
+      <div class="seg" role="group" aria-label="Reading width">${[["n","Narrow"],["m","Medium"],["w","Wide"]].map(([k,l])=>`<button type="button" data-lay="read" data-val="${k}" aria-pressed="${layout().read===k}">${l}</button>`).join("")}</div>
+      <span class="fine">Drag the edge of the side menu or study panel to make it wider or narrower.</span>
+      <div class="row"><button class="btn ghost sm" type="button" data-lay="reset">Reset layout</button></div></div>
     <div class="box"><b>Your notes</b><span class="fine" id="set-store">${esc($("#store-label").textContent)}</span>
       <div class="row"><button class="btn sm" type="button" data-set="backup">Back up notes</button><label class="btn sm" for="import-file">Restore from backup</label></div>
       <b style="margin-top:6px">Help</b>
@@ -2079,6 +2118,38 @@ document.addEventListener("click",e=>{
   if(t.dataset.set==="tour"){hideWho();showTour(0);}
   if(t.dataset.set==="about")showAbout();
 });
+/* ---------- Layout: side menu, study panel, reading width (saved on this device) ---------- */
+const LAYOUT_DEF={rail:"full",study:"open",read:"m",railW:0,studyW:0};
+function layout(){try{return {...LAYOUT_DEF,...JSON.parse(localStorage.getItem("scr-layout")||"{}")};}catch(e){return {...LAYOUT_DEF};}}
+function saveLayout(L){try{localStorage.setItem("scr-layout",JSON.stringify(L));}catch(e){}applyLayout();}
+function applyLayout(){const L=layout(),r=document.documentElement.style;
+  document.body.classList.toggle("rail-icons",L.rail==="icons");
+  if(L.rail!=="icons"&&L.railW)r.setProperty("--rail-w",L.railW+"px");else r.removeProperty("--rail-w");
+  if(L.studyW)r.setProperty("--study-w",L.studyW+"px");else r.removeProperty("--study-w");
+  r.setProperty("--read-w",{n:"640px",m:"760px",w:"1000px"}[L.read]||"760px");
+  const rt=$("#rail-toggle");if(rt){rt.textContent=L.rail==="icons"?"»":"«";rt.title=L.rail==="icons"?"Show the full side menu":"Shrink the side menu to icons";}}
+function setStudyOpen(on){const st=$("#study");st.classList.toggle("closed",!on);
+  const desk=window.innerWidth>860;$(".app").classList.toggle("no-study",desk&&!on);$("#study-open").hidden=!desk||on;}
+$("#study-open").addEventListener("click",()=>setStudyOpen(true));
+$("#rail-toggle").addEventListener("click",()=>{const L=layout();L.rail=L.rail==="icons"?"full":"icons";saveLayout(L);});
+window.addEventListener("resize",()=>setStudyOpen(!$("#study").classList.contains("closed")));
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-lay]");if(!t)return;const L=layout();
+  if(t.dataset.lay==="reset"){saveLayout({...LAYOUT_DEF});setStudyOpen(true);if(store.profile)showWho("manage");toast("Layout reset");return;}
+  L[t.dataset.lay]=t.dataset.val;saveLayout(L);
+  if(t.dataset.lay==="study")setStudyOpen(t.dataset.val==="open"||!!S.sel);
+  t.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));});
+// Drag the edges to resize. Double-click an edge to go back to the standard size.
+function dragEdge(id,key,min,max,fromRight){const h=$(id);
+  h.addEventListener("pointerdown",e=>{e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add("on");document.body.style.userSelect="none";
+    const move=ev=>{const w=Math.round(Math.min(max,Math.max(min,fromRight?window.innerWidth-ev.clientX:ev.clientX)));
+      document.documentElement.style.setProperty(key==="railW"?"--rail-w":"--study-w",w+"px");h.dataset.w=w;};
+    const up=()=>{h.removeEventListener("pointermove",move);h.classList.remove("on");document.body.style.userSelect="";
+      if(h.dataset.w){const L=layout();L[key]=+h.dataset.w;if(key==="railW")L.rail="full";saveLayout(L);delete h.dataset.w;}};
+    h.addEventListener("pointermove",move);h.addEventListener("pointerup",up,{once:true});h.addEventListener("pointercancel",up,{once:true});});
+  h.addEventListener("dblclick",()=>{const L=layout();L[key]=0;saveLayout(L);});}
+dragEdge("#drag-rail","railW",150,340,false);
+dragEdge("#drag-study","studyW",260,720,true);
+applyLayout();
 /* ---------- Full screen (the page's own, so the browser toolbar can't cover the app) ---------- */
 (function(){const b=$("#fs-btn");if(!document.fullscreenEnabled)return;b.hidden=false;
   const paint=()=>{b.textContent=document.fullscreenElement?"Exit full screen":"⛶ Full screen";};
@@ -2100,7 +2171,7 @@ function showAppAd(){const a=AVAIL.ads;if(!a||!a.client||!a.slotApp)return;const
   else await sync.init();
   const shareCode=location.hash.startsWith("#share=")?location.hash.slice(7):null; if(shareCode)history.replaceState(null,"","#notes");
   const h=location.hash.slice(1); show(["read","search","dict","notes"].includes(h)?h:"read");
-  $("#study-body").innerHTML=studyIntro(); if(window.innerWidth>860)$("#study").classList.remove("closed");
+  $("#study-body").innerHTML=studyIntro(); if(window.innerWidth>860&&layout().study!=="auto")setStudyOpen(true); else setStudyOpen(false);
   await store.init();
   if(authReturn&&sync.user){ // just came back from the email link
     let want=null;try{want=ls.get("scr-sync-pending");ls.del("scr-sync-pending");}catch(e){}
