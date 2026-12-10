@@ -96,6 +96,15 @@ h1.ref{font-family:var(--scripture);font-weight:600;font-size:34px;letter-spacin
 .v{cursor:pointer;border-radius:3px;padding:1px 0;transition:background .15s}
 .v:hover{background:var(--soft)}
 .v.sel{background:var(--hl)}
+mark.hl{color:inherit;border-radius:2px;padding:0;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hl-y{background:rgba(250,212,50,.5)}.hl-g{background:rgba(95,200,110,.38)}.hl-b{background:rgba(90,165,240,.36)}.hl-p{background:rgba(240,115,170,.36)}
+.hlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:45;background:var(--ink);color:var(--paper);border-radius:999px;padding:6px 8px 6px 14px;display:flex;align-items:center;gap:6px;box-shadow:0 8px 24px #0004;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
+.hlbar .n{font-weight:700;font-size:13px;margin-right:2px}
+.hlbar .sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--paper);padding:0}
+.hlbar .sw.hl-y{background:#F5D33A}.hlbar .sw.hl-g{background:#5FC86E}.hlbar .sw.hl-b{background:#5AA5F0}.hlbar .sw.hl-p{background:#F073AA}
+.hlbar .btn{border-color:transparent}
+.hlbar .btn.ghost{color:var(--paper)}
+.hlbar .btn.ghost:hover{background:#ffffff22;color:var(--paper)}
 .v sup{font-family:var(--ui);font-size:11px;font-weight:700;color:var(--rubric);margin:0 3px 0 6px;font-variant-numeric:tabular-nums}
 .v.noted sup::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:2px;vertical-align:4px}
 .pv{display:block;margin-bottom:6px}
@@ -500,6 +509,7 @@ details.deep .deep-body{padding:0 2px 14px;display:flex;flex-direction:column;ga
   </aside>
 </div>
 <button class="btn study-open-btn" id="study-open" type="button" hidden>Study panel</button>
+<div class="hlbar" id="hlbar" hidden role="toolbar" aria-label="Highlight"><span class="n">Highlight</span><button class="sw hl-y" type="button" data-hl="y" aria-label="Yellow"></button><button class="sw hl-g" type="button" data-hl="g" aria-label="Green"></button><button class="sw hl-b" type="button" data-hl="b" aria-label="Blue"></button><button class="sw hl-p" type="button" data-hl="p" aria-label="Pink"></button><button class="btn ghost sm" type="button" data-hl="x" id="hl-remove" hidden>Remove</button><button class="btn ghost sm" type="button" data-hl="close" aria-label="Close">✕</button></div>
 <div class="pickbar" id="pickbar" hidden><span class="n" id="pick-n"></span><button class="btn primary sm" id="pick-add">Add to note</button><button class="btn ghost sm" id="pick-copy">Copy</button><button class="btn ghost sm" id="pick-done">Done</button></div>
 <div class="tour" id="tour" hidden role="dialog" aria-label="How Scriptorium works"></div>
 <div class="who" id="shared" hidden role="dialog" aria-modal="true" aria-label="Shared questions"><div class="who-in" id="shared-in"></div></div>
@@ -648,14 +658,15 @@ async function renderChapter(){
   catch(e){el.className="chapter";el.innerHTML=`<p class="notice">${esc(e.message)} Showing BSB instead.</p>`;vs=base[S.b][S.c-1];}
   const lic=[S.ver,S.par].filter(k=>REMOTE.includes(k)&&COPY[k]); $("#read-copy").hidden=!lic.length; $("#read-copy").innerHTML=lic.map(k=>esc(COPY[k])).join("<br>");
   const noted=notedKeys();
-  const vspan=(t,v,i)=>`<span class="v${S.sel&&S.sel.b===S.b&&S.sel.c===S.c&&v>=S.sel.v&&v<=(S.sel.v2||S.sel.v)?" sel":""}${S.picks.has(v)?" pick":""}${noted.has(S.b+"."+S.c+"."+v)?" noted":""}" data-v="${v}" tabindex="0"><sup>${v}</sup>${esc(t)}</span> `;
+  const vspan=(t,v,ver)=>`<span class="v${S.sel&&S.sel.b===S.b&&S.sel.c===S.c&&v>=S.sel.v&&v<=(S.sel.v2||S.sel.v)?" sel":""}${S.picks.has(v)?" pick":""}${noted.has(S.b+"."+S.c+"."+v)?" noted":""}" data-v="${v}" tabindex="0"><sup>${v}</sup>${vt(ver||S.ver,S.b,S.c,v,t)}</span> `;
   if(par){el.className="chapter parallel";const pv=par;
     const oc=S.par==="ORIG"?(S.b<39?" orig-he":" orig-gr"):"";
-    el.innerHTML=`<div class="label colhead">${S.ver}</div><div class="label colhead">${S.par==="ORIG"?(S.b<39?"Hebrew (WLC)":"Greek (SBLGNT)"):S.par}</div>`+vs.map((t,i)=>`<div class="pv">${vspan(t,i+1)}</div><div class="pv${oc}"${oc?` lang="${S.b<39?"he":"grc"}"`:""}>${vspan(pv[i]||"",i+1)}</div>`).join("");}
-  else{el.className="chapter";el.innerHTML=(el.querySelector(".notice")?el.innerHTML:"")+"<p>"+vs.map((t,i)=>t?vspan(t,i+1):"").join("")+"</p>";}
+    el.innerHTML=`<div class="label colhead">${S.ver}</div><div class="label colhead">${S.par==="ORIG"?(S.b<39?"Hebrew (WLC)":"Greek (SBLGNT)"):S.par}</div>`+vs.map((t,i)=>`<div class="pv">${vspan(t,i+1,S.ver)}</div><div class="pv${oc}"${oc?` lang="${S.b<39?"he":"grc"}"`:""}>${vspan(pv[i]||"",i+1,S.par)}</div>`).join("");}
+  else{el.className="chapter";el.innerHTML=(el.querySelector(".notice")?el.innerHTML:"")+"<p>"+vs.map((t,i)=>t?vspan(t,i+1,S.ver):"").join("")+"</p>";}
   savePos(); paintPicks(); paintCompareChip(); paintPlan();
 }
 $("#chapter").addEventListener("click",e=>{const el=e.target.closest(".v");if(!el)return;const v=+el.dataset.v;
+  {const se=window.getSelection();if(se&&!se.isCollapsed&&String(se).trim())return;}
   if(S.multi||e.shiftKey||e.metaKey||e.ctrlKey){
     if(e.shiftKey&&S.lastPick!=null){const a=Math.min(S.lastPick,v),z=Math.max(S.lastPick,v);for(let i=a;i<=z;i++)S.picks.add(i);}
     else if(S.picks.has(v))S.picks.delete(v); else S.picks.add(v);
@@ -718,12 +729,13 @@ async function renderStudy(){
   const tagWords=tagged&&tagged.length?tagged.map(t=>typeof t==="string"?esc(t):`<button class="word${S.lexNum===t[1]&&S.lexPhrase===t[0]?" on":""}" data-s="${t[1]}" data-p="${esc(t[0])}">${esc(t[0])}</button>`).join(""):null;
   const words=tagWords||text.split(/(\s+)/).map(w=>/\w/.test(w)?`<button class="word${S.lexWord&&stem(w)===stem(S.lexWord)?" on":""}" data-w="${esc(w.replace(/[^\w'-]/g,""))}">${esc(w)}</button>`:esc(w)).join("");
   const ctxA=Math.max(1,v-3),ctxZ=Math.min(chapLen,v2+3);
-  const passage=[];for(let i=v;i<=v2;i++)passage.push(`<sup>${i}</sup>${esc(chap[i-1]||verseText(bible,b,c,i))}`);
+  const passage=[];for(let i=v;i<=v2;i++)passage.push(`<sup>${i}</sup>${vt(S.ver,b,c,i,chap[i-1]||verseText(bible,b,c,i))}`);
+  const hasHl=hlIn(S.ver,b,c,v,v2).length>0;
   const lvl=studyLevel(), op=openSecs(), deeperShown=lvl==="full"||!!S.deeper;
   const det=(k,title,desc,body)=>`<details class="deep" data-k="${k}"${(lvl==="full"||op.has(k))?" open":""}><summary><span class="dt">${title}</span><span class="dd">${desc}</span></summary><div class="deep-body">${body}</div></details>`;
   const xrefBody=`<div>
     ${xrefs.length?xrefs.map(r=>`<button class="xref" data-ref='${JSON.stringify(r)}'><span class="r">${refLabel(r)}</span><span class="t">${esc(rangeText(bible,r).slice(0,170))}${rangeText(bible,r).length>170?"…":""}</span></button>`).join(""):'<p class="empty">No cross-references recorded for this verse.</p>'}</div>`;
-  const versBody=`<div>${others.map(([k,t])=>`<div class="vers-row"><b>${k}</b>${esc(t)}</div>`).join("")}${S.allVers?"":`<div><button class="btn ghost sm" id="st-allvers">Show all versions</button></div>`}${REMOTE.filter(k=>COPY[k]&&others.some(o=>o[0]===k)).map(k=>`<div class="copyright" style="margin-top:4px">${esc(COPY[k])}</div>`).join("")}</div>`;
+  const versBody=`<div>${others.map(([k,t])=>`<div class="vers-row"><b>${k}</b>${single&&!/^\(couldn't load/.test(t)?vt(k,b,c,v,t):esc(t)}</div>`).join("")}${S.allVers?"":`<div><button class="btn ghost sm" id="st-allvers">Show all versions</button></div>`}${REMOTE.filter(k=>COPY[k]&&others.some(o=>o[0]===k)).map(k=>`<div class="copyright" style="margin-top:4px">${esc(COPY[k])}</div>`).join("")}</div>`;
   const wordsBody=`${single?`<div>${tagWords&&S.ver!=="BSB"?`<div class="sub">Shown in the BSB, where each word is linked to the exact Hebrew or Greek behind it.</div>`:""}<div class="words">${words}</div><div id="lex-out"></div></div>`:""}`;
   sb.innerHTML=`
   <div class="sec">
@@ -736,9 +748,9 @@ async function renderStudy(){
   </div>
   <div class="sec"><div class="sec-head"><div class="label">${single?"Selected verse":"Selected passage"}</div><span class="sub">${S.ver}</span></div>
     <h2>${refLabel(ref)}</h2>
-    ${single?"":`<div class="passage">${passage.join(" ")}</div>`}
+    <div class="passage">${passage.join(" ")}</div>
     <div class="bar" style="margin:0">
-      <button class="btn primary sm" id="add-to-note">Add to note</button><button class="btn sm" id="copy-verse">Copy</button>
+      <button class="btn primary sm" id="add-to-note">Add to note</button><button class="btn sm" id="copy-verse">Copy</button>${hasHl?`<button class="btn ghost sm" id="st-unhl">Remove highlight</button>`:""}
       ${(ctxA<v||ctxZ>v2)?`<button class="btn ghost sm" id="st-context" data-a="${ctxA}" data-z="${ctxZ}">Show more verses</button>`:""}
       ${(b!==S.b||c!==S.c)?`<button class="btn ghost sm" id="st-open">Open in reader</button>`:""}
     </div></div>
@@ -773,6 +785,7 @@ $("#study").addEventListener("submit",e=>{if(e.target.id!=="st-form")return;e.pr
 $("#study").addEventListener("click",async e=>{
   const t=e.target;
   if(t.closest("#close-sheet")){setStudyOpen(false);return;}
+  if(t.closest("#st-unhl")&&S.sel){removeHlIn(S.ver,S.sel.b,S.sel.c,S.sel.v,S.sel.v2||S.sel.v);return;}
   if(t.closest("#st-allvers")){S.allVers=true;renderStudy();return;}
   if(t.closest("#st-clear")){clearSelection();return;}
   if(t.closest("#st-prev")){studyStep(-1);return;}
@@ -975,7 +988,7 @@ const store={
     if(list.length===1&&!list[0].salt){await this.open(list[0],null);return;}
     S.notes=[];onNotesChanged();showWho();
   },
-  async open(pr,key){
+  async open(pr,key){hlIdx=null;
     const raw=ls.get(notesKey(pr.id));let notes=[];
     if(raw){const v=JSON.parse(raw);notes=Array.isArray(v)?v:await decJSON(key,v);}
     this.profile=pr;this.key=key;await loadMyKeys(pr,key);remoteCache.ESV.clear();remoteCache.NLT.clear();S.notes=notes.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));S.activeNote=null;
@@ -1155,13 +1168,14 @@ $("#who").addEventListener("submit",async e=>{
 });
 $("#export-notes").addEventListener("click",()=>{
   if(!store.profile){showWho();return;} flushSave(); updateProfile({lastBackup:Date.now(),snoozeBackup:0}); setTimeout(renderNudge,50);
-  const blob=new Blob([JSON.stringify({app:"scriptorium",version:1,exported:new Date().toISOString(),notes:S.notes,plan:store.profile.plan||null},null,2)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({app:"scriptorium",version:1,exported:new Date().toISOString(),notes:S.notes,plan:store.profile.plan||null,highlights:store.profile.hl||null},null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`scriptorium-${(store.profile.name||"notes").replace(/[^\w-]+/g,"-")}-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
 $("#import-file").addEventListener("change",async e=>{
   const f=e.target.files[0]; if(!f)return; if(!store.profile){showWho();e.target.value="";return;}
   try{const j=JSON.parse(await f.text());const incoming=Array.isArray(j)?j:j.notes; if(!Array.isArray(incoming))throw 0;
     if(j.plan&&PLANS[j.plan.id]&&(!store.profile.plan||(j.plan.updatedAt||0)>(store.profile.plan.updatedAt||0))){updateProfile({plan:j.plan});sync.mark(PLAN_ID);paintPlan();}
+    if(j.highlights)mergeHl(j.highlights);
     let added=0,updated=0; incoming.forEach(n=>{if(!n||!n.id)return;const i=S.notes.findIndex(x=>x.id===n.id);
       if(i<0){S.notes.push(n);added++;}else if((n.updatedAt||0)>(S.notes[i].updatedAt||0)){S.notes[i]=n;updated++;}});
     S.notes.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)); store.persist(); onNotesChanged(); if(S.view==="notes")renderNotes();
@@ -1665,6 +1679,7 @@ const sync={
       const q=this.queue();
       if(first||!since)S.notes.forEach(n=>{const r=remote.get(n.id);if(!r||(r.updated_at||0)<(n.updatedAt||0))q.add(n.id);});
       if((first||!since)&&store.profile.plan){const r=remote.get(PLAN_ID);if(!r||(r.updated_at||0)<(store.profile.plan.updatedAt||0))q.add(PLAN_ID);}
+      if((first||!since)&&store.profile.hl&&!remote.has(HL_ID))q.add(HL_ID);
       this.saveQueue(q); await this.flush(true);
       const newest=rows.reduce((m,r)=>r.synced_at>m?r.synced_at:m,store.profile.syncSince||"");
       if(newest)updateProfile({syncSince:newest});
@@ -1676,6 +1691,7 @@ const sync={
     let changed=false;
     rows.forEach(r=>{
       if(r.id===PLAN_ID){mergePlanRow(r);return;}
+      if(r.id===HL_ID){if(!r.deleted)mergeHl(r.data);return;}
       if(pending&&pending.id===r.id&&(pending.updatedAt||0)>=r.updated_at)return; // being typed here
       const i=S.notes.findIndex(n=>n.id===r.id); const local=i>=0?S.notes[i]:null;
       if(r.deleted){if(local&&(local.updatedAt||0)<=r.updated_at){S.notes.splice(i,1);changed=true;if(S.activeNote===r.id)S.activeNote=null;}return;}
@@ -1688,7 +1704,7 @@ const sync={
   mark(id){if(!this.linked())return;const q=this.queue();q.add(id);this.saveQueue(q);clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),900);},
   async flush(inFull){
     if(!this.linked()||!navigator.onLine)return; const q=this.queue(); if(!q.size)return;
-    const rows=[...q].map(id=>{if(id===PLAN_ID)return planRow();const n=S.notes.find(x=>x.id===id);
+    const rows=[...q].map(id=>{if(id===PLAN_ID)return planRow();if(id===HL_ID)return hlRow();const n=S.notes.find(x=>x.id===id);
       if(n){const d={...n};delete d.id;return {id,data:d,updated_at:n.updatedAt||Date.now(),deleted:false};}
       return {id,data:null,updated_at:Date.now(),deleted:true};});
     if(!inFull){this.busy=true;paintSync();}
@@ -2118,6 +2134,58 @@ document.addEventListener("click",e=>{
   if(t.dataset.set==="tour"){hideWho();showTour(0);}
   if(t.dataset.set==="about")showAbout();
 });
+/* ---------- Highlights: select Bible text, pick a colour. Saved with the profile and synced. ---------- */
+const HL_ID="_hl";
+function hlData(){const p=store.profile;const h=(p&&p.hl)||{};return {items:h.items||{},gone:h.gone||{},at:h.at||0};}
+let hlIdx=null; // "VER|b|c|v" -> [items]
+function hlIndex(){if(hlIdx)return hlIdx;hlIdx=new Map();
+  Object.entries(hlData().items).forEach(([id,h])=>{const k=h.ver+"|"+h.b+"|"+h.c+"|"+h.v;if(!hlIdx.has(k))hlIdx.set(k,[]);hlIdx.get(k).push({...h,id});});
+  hlIdx.forEach(l=>l.sort((a,b)=>a.at-b.at));return hlIdx;}
+function hlIn(ver,b,c,v1,v2){const out=[];const ix=hlIndex();for(let v=v1;v<=(v2||v1);v++)(ix.get(ver+"|"+b+"|"+c+"|"+v)||[]).forEach(h=>out.push(h));return out;}
+function vt(ver,b,c,v,text){text=String(text??"");const list=hlIndex().get(ver+"|"+b+"|"+c+"|"+v);let body;
+  if(!list||!text)body=esc(text);
+  else{const col=new Array(text.length).fill("");list.forEach(h=>{for(let i=Math.max(0,h.s);i<Math.min(text.length,h.e);i++)col[i]=h.col;});
+    body="";let i=0;while(i<text.length){let j=i;while(j<text.length&&col[j]===col[i])j++;const seg=esc(text.slice(i,j));body+=col[i]?`<mark class="hl hl-${col[i]}">${seg}</mark>`:seg;i=j;}}
+  return `<span class="vt" data-hv="${esc(ver)}|${b}|${c}|${v}">${body}</span>`;}
+function saveHl(h){h.at=Date.now();updateProfile({hl:h});hlIdx=null;sync.mark(HL_ID);repaintHl();}
+function repaintHl(){if(S.view==="read")renderChapter();if(S.sel)renderStudy();}
+// what's selected right now, as pieces of verses
+function offsetIn(el,node,off){const r=document.createRange();r.selectNodeContents(el);try{r.setEnd(node,off);}catch(e){return 0;}return r.toString().length;}
+function readSelection(){const se=window.getSelection();if(!se||se.isCollapsed||!se.rangeCount)return [];const rg=se.getRangeAt(0);const out=[];
+  document.querySelectorAll(".vt[data-hv]").forEach(el=>{if(!rg.intersectsNode(el))return;const txt=el.textContent;
+    let a=el.contains(rg.startContainer)?offsetIn(el,rg.startContainer,rg.startOffset):0;
+    let z=el.contains(rg.endContainer)?offsetIn(el,rg.endContainer,rg.endOffset):txt.length;
+    while(a<z&&/\s/.test(txt[a]))a++;while(z>a&&/\s/.test(txt[z-1]))z--;if(z<=a)return;
+    const [ver,b,c,v]=el.dataset.hv.split("|");out.push({ver,b:+b,c:+c,v:+v,s:a,e:z});});
+  return out;}
+let hlPending=[],hlHideT=0;
+function paintHlBar(){const bar=$("#hlbar");if(!hlPending.length){bar.hidden=true;return;}
+  const d=hlData();const over=hlPending.some(p=>Object.values(d.items).some(h=>h.ver===p.ver&&h.b===p.b&&h.c===p.c&&h.v===p.v&&h.s<p.e&&h.e>p.s));
+  $("#hl-remove").hidden=!over;bar.hidden=false;$("#pickbar").hidden=true;}
+document.addEventListener("selectionchange",()=>{clearTimeout(hlHideT);const got=readSelection();
+  if(got.length){hlPending=got;paintHlBar();}
+  else hlHideT=setTimeout(()=>{if(!readSelection().length&&!$("#hlbar").matches(":hover")){hlPending=[];paintHlBar();paintPicks();}},400);});
+$("#hlbar").addEventListener("pointerdown",e=>e.preventDefault()); // keep the selection while tapping a colour
+$("#hlbar").addEventListener("click",e=>{const t=e.target.closest("[data-hl]");if(!t)return;const a=t.dataset.hl;
+  if(a==="close"){hlPending=[];window.getSelection()?.removeAllRanges();paintHlBar();return;}
+  if(!hlPending.length)return;if(!store.profile){showWho();return;}
+  const d=hlData();const now=Date.now();
+  hlPending.forEach(p=>{Object.entries(d.items).forEach(([id,h])=>{
+    if(h.ver===p.ver&&h.b===p.b&&h.c===p.c&&h.v===p.v&&(a==="x"?(h.s<p.e&&h.e>p.s):(h.s>=p.s&&h.e<=p.e))){delete d.items[id];d.gone[id]=now;}});
+    if(a!=="x")d.items[newId()]={...p,col:a,at:now};});
+  hlPending=[];window.getSelection()?.removeAllRanges();paintHlBar();saveHl(d);toast(a==="x"?"Highlight removed":"Highlighted");});
+function removeHlIn(ver,b,c,v1,v2){const d=hlData(),now=Date.now();let n=0;
+  Object.entries(d.items).forEach(([id,h])=>{if(h.ver===ver&&h.b===b&&h.c===c&&h.v>=v1&&h.v<=v2){delete d.items[id];d.gone[id]=now;n++;}});
+  if(n){saveHl(d);toast("Highlight removed");}}
+// sync: highlights travel as one hidden row, merged item by item so two devices never overwrite each other
+function hlRow(){const d=hlData();return {id:HL_ID,data:{items:d.items,gone:d.gone},updated_at:d.at||Date.now(),deleted:false};}
+function mergeHl(remote){if(!store.profile||!remote)return;const d=hlData();const ri=remote.items||{},rg=remote.gone||{};let changed=false,localNewer=false;
+  Object.entries(rg).forEach(([id,at])=>{if(!d.gone[id]||d.gone[id]<at){d.gone[id]=at;changed=true;}if(d.items[id]&&d.items[id].at<=at){delete d.items[id];changed=true;}});
+  Object.entries(ri).forEach(([id,h])=>{if(d.gone[id]&&d.gone[id]>=h.at)return;if(!d.items[id]||d.items[id].at<h.at){d.items[id]=h;changed=true;}});
+  Object.entries(d.items).forEach(([id,h])=>{const r=ri[id];if(!r||r.at<h.at)localNewer=true;});
+  Object.keys(d.gone).forEach(id=>{if(!rg[id])localNewer=true;});
+  if(changed){d.at=Math.max(d.at||0,Date.now());updateProfile({hl:d});hlIdx=null;repaintHl();}
+  if(localNewer)sync.mark(HL_ID);}
 /* ---------- Layout: side menu, study panel, reading width (saved on this device) ---------- */
 const LAYOUT_DEF={rail:"full",study:"open",read:"m",railW:0,studyW:0};
 function layout(){try{return {...LAYOUT_DEF,...JSON.parse(localStorage.getItem("scr-layout")||"{}")};}catch(e){return {...LAYOUT_DEF};}}
